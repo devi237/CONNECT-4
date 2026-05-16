@@ -3,14 +3,549 @@
 <head>
   <meta charset="UTF-8">
   <title>Connect 4</title>
-  <link rel="stylesheet" href="style.css">
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Rajdhani:wght@400;600&display=swap');
+
+    :root {
+      --bg: #0a0a0f;
+      --board-bg: #12122a;
+      --board-border: #2a2a5a;
+      --cell-empty: #0d0d20;
+      --red: #ff3355;
+      --red-glow: rgba(255,51,85,0.6);
+      --yellow: #ffd000;
+      --yellow-glow: rgba(255,208,0,0.6);
+      --text: #e0e0ff;
+      --accent: #4444ff;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Rajdhani', sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      overflow: hidden;
+    }
+
+    /* Starfield background */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        radial-gradient(1px 1px at 20% 30%, rgba(255,255,255,0.3) 0%, transparent 100%),
+        radial-gradient(1px 1px at 80% 10%, rgba(255,255,255,0.2) 0%, transparent 100%),
+        radial-gradient(1px 1px at 50% 70%, rgba(255,255,255,0.25) 0%, transparent 100%),
+        radial-gradient(1px 1px at 10% 90%, rgba(255,255,255,0.15) 0%, transparent 100%),
+        radial-gradient(1px 1px at 90% 60%, rgba(255,255,255,0.2) 0%, transparent 100%),
+        radial-gradient(2px 2px at 40% 50%, rgba(100,100,255,0.15) 0%, transparent 100%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    h1 {
+      font-family: 'Orbitron', monospace;
+      font-size: 2rem;
+      font-weight: 900;
+      letter-spacing: 6px;
+      background: linear-gradient(90deg, var(--red), var(--yellow));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* Score Board */
+    .scoreboard {
+      display: flex;
+      gap: 30px;
+      align-items: center;
+      position: relative;
+      z-index: 1;
+    }
+
+    .score-card {
+      text-align: center;
+      padding: 8px 24px;
+      border-radius: 8px;
+      border: 1px solid;
+      min-width: 90px;
+    }
+
+    .score-card.p1 {
+      border-color: var(--red);
+      box-shadow: 0 0 12px var(--red-glow);
+    }
+
+    .score-card.p2 {
+      border-color: var(--yellow);
+      box-shadow: 0 0 12px var(--yellow-glow);
+    }
+
+    .score-card .label {
+      font-size: 0.7rem;
+      letter-spacing: 2px;
+      opacity: 0.7;
+      text-transform: uppercase;
+    }
+
+    .score-card .score {
+      font-family: 'Orbitron', monospace;
+      font-size: 1.8rem;
+      font-weight: 700;
+      line-height: 1.1;
+    }
+
+    .score-card.p1 .score { color: var(--red); }
+    .score-card.p2 .score { color: var(--yellow); }
+
+    .vs {
+      font-family: 'Orbitron', monospace;
+      font-size: 0.9rem;
+      opacity: 0.4;
+    }
+
+    /* Column hover indicators */
+    .hover-row {
+      display: grid;
+      grid-template-columns: repeat(7, 64px);
+      gap: 6px;
+      padding: 0 10px;
+      height: 28px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .hover-indicator {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      transition: opacity 0.15s;
+    }
+
+    .hover-indicator::after {
+      content: '▼';
+      font-size: 14px;
+    }
+
+    .hover-indicator.p1-hover { color: var(--red); opacity: 1; }
+    .hover-indicator.p2-hover { color: var(--yellow); opacity: 1; }
+
+    /* Board */
+    .board-wrapper {
+      position: relative;
+      z-index: 1;
+      background: var(--board-bg);
+      border: 2px solid var(--board-border);
+      border-radius: 16px;
+      padding: 10px;
+      box-shadow:
+        0 0 40px rgba(68,68,255,0.15),
+        inset 0 0 30px rgba(0,0,0,0.5);
+    }
+
+    #board {
+      display: grid;
+      grid-template-columns: repeat(7, 64px);
+      grid-template-rows: repeat(6, 64px);
+      gap: 6px;
+    }
+
+    .cell {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      background: var(--cell-empty);
+      border: 1px solid rgba(255,255,255,0.05);
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      transition: background 0.1s;
+      box-shadow: inset 0 3px 8px rgba(0,0,0,0.6);
+    }
+
+    .cell::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background: transparent;
+      transition: background 0.2s;
+    }
+
+    .cell.red {
+      background: radial-gradient(circle at 35% 30%, #ff6680, var(--red) 60%, #880022);
+      box-shadow:
+        inset 0 3px 8px rgba(0,0,0,0.4),
+        0 0 16px var(--red-glow);
+      animation: dropIn 0.35s cubic-bezier(0.4, 0, 0.2, 1.4);
+    }
+
+    .cell.yellow {
+      background: radial-gradient(circle at 35% 30%, #ffe066, var(--yellow) 60%, #886600);
+      box-shadow:
+        inset 0 3px 8px rgba(0,0,0,0.4),
+        0 0 16px var(--yellow-glow);
+      animation: dropIn 0.35s cubic-bezier(0.4, 0, 0.2, 1.4);
+    }
+
+    .cell.win-cell {
+      animation: pulse 0.6s ease-in-out infinite alternate;
+    }
+
+    .cell.red.win-cell {
+      box-shadow: 0 0 30px var(--red-glow), 0 0 60px var(--red-glow);
+    }
+
+    .cell.yellow.win-cell {
+      box-shadow: 0 0 30px var(--yellow-glow), 0 0 60px var(--yellow-glow);
+    }
+
+    @keyframes dropIn {
+      0% { transform: translateY(-400px); opacity: 0.3; }
+      100% { transform: translateY(0); opacity: 1; }
+    }
+
+    @keyframes pulse {
+      0% { transform: scale(1); }
+      100% { transform: scale(1.08); }
+    }
+
+    /* Status */
+    #status {
+      font-family: 'Orbitron', monospace;
+      font-size: 0.95rem;
+      letter-spacing: 2px;
+      padding: 10px 28px;
+      border-radius: 30px;
+      border: 1px solid rgba(255,255,255,0.1);
+      background: rgba(255,255,255,0.04);
+      position: relative;
+      z-index: 1;
+      text-align: center;
+      transition: all 0.3s;
+      min-width: 300px;
+    }
+
+    #status.p1-turn { border-color: var(--red); color: var(--red); }
+    #status.p2-turn { border-color: var(--yellow); color: var(--yellow); }
+    #status.win { font-size: 1.1rem; animation: winPulse 0.5s ease-in-out 3; }
+    #status.draw { border-color: #888; color: #aaa; }
+
+    @keyframes winPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.06); }
+    }
+
+    /* Buttons */
+    .controls {
+      display: flex;
+      gap: 12px;
+      position: relative;
+      z-index: 1;
+    }
+
+    button {
+      font-family: 'Orbitron', monospace;
+      font-size: 0.7rem;
+      letter-spacing: 2px;
+      padding: 10px 22px;
+      border-radius: 6px;
+      border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(255,255,255,0.05);
+      color: var(--text);
+      cursor: pointer;
+      transition: all 0.2s;
+      text-transform: uppercase;
+    }
+
+    button:hover {
+      background: rgba(255,255,255,0.12);
+      border-color: rgba(255,255,255,0.4);
+      transform: translateY(-1px);
+    }
+
+    button.reset-btn {
+      border-color: var(--accent);
+      color: #aaaaff;
+    }
+
+    button.reset-btn:hover {
+      background: rgba(68,68,255,0.2);
+      box-shadow: 0 0 12px rgba(68,68,255,0.3);
+    }
+
+    /* Overlay */
+    #overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.75);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #overlay.show { display: flex; }
+
+    .overlay-box {
+      background: #12122a;
+      border: 2px solid var(--accent);
+      border-radius: 20px;
+      padding: 40px 60px;
+      text-align: center;
+      box-shadow: 0 0 60px rgba(68,68,255,0.3);
+      animation: popIn 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.7); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    .overlay-box h2 {
+      font-family: 'Orbitron', monospace;
+      font-size: 1.6rem;
+      margin-bottom: 8px;
+    }
+
+    .overlay-box p {
+      font-size: 1rem;
+      opacity: 0.6;
+      margin-bottom: 28px;
+      letter-spacing: 1px;
+    }
+
+    .overlay-box button {
+      font-size: 0.8rem;
+      padding: 12px 32px;
+      border-color: var(--accent);
+      color: #aaaaff;
+    }
+
+    .overlay-box button:hover {
+      background: rgba(68,68,255,0.25);
+    }
+  </style>
 </head>
 <body>
-  <h1>Connect 4 </h1>
-  <div id="board"></div>
-  <p id="status">Player 1's Turn (🔴)</p>
-  <button onclick="resetGame()">Restart</button>
 
-  <script src="script.js"></script>
+  <h1>CONNECT 4</h1>
+
+  <div class="scoreboard">
+    <div class="score-card p1">
+      <div class="label">Player 1</div>
+      <div class="score" id="score1">0</div>
+    </div>
+    <div class="vs">VS</div>
+    <div class="score-card p2">
+      <div class="label">Player 2</div>
+      <div class="score" id="score2">0</div>
+    </div>
+  </div>
+
+  <!-- Hover preview row -->
+  <div class="hover-row" id="hoverRow">
+    <div class="hover-indicator" data-col="0"></div>
+    <div class="hover-indicator" data-col="1"></div>
+    <div class="hover-indicator" data-col="2"></div>
+    <div class="hover-indicator" data-col="3"></div>
+    <div class="hover-indicator" data-col="4"></div>
+    <div class="hover-indicator" data-col="5"></div>
+    <div class="hover-indicator" data-col="6"></div>
+  </div>
+
+  <div class="board-wrapper">
+    <div id="board"></div>
+  </div>
+
+  <div id="status" class="p1-turn">PLAYER 1'S TURN 🔴</div>
+
+  <div class="controls">
+    <button class="reset-btn" onclick="resetGame()">↺ NEW GAME</button>
+    <button onclick="resetScores()">RESET SCORES</button>
+  </div>
+
+  <!-- Win/Draw overlay -->
+  <div id="overlay">
+    <div class="overlay-box">
+      <h2 id="overlayTitle"></h2>
+      <p id="overlaySubtitle"></p>
+      <button onclick="closeOverlayAndReset()">PLAY AGAIN</button>
+    </div>
+  </div>
+
+<script>
+  const ROWS = 6, COLS = 7;
+  let board, currentPlayer, gameOver;
+  let scores = [0, 0];
+
+  const boardEl = document.getElementById("board");
+  const statusEl = document.getElementById("status");
+  const overlay = document.getElementById("overlay");
+  const hoverIndicators = document.querySelectorAll(".hover-indicator");
+
+  function createBoard() {
+    board = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
+    gameOver = false;
+    boardEl.innerHTML = '';
+
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const cell = document.createElement("div");
+        cell.classList.add("cell");
+        cell.dataset.row = r;
+        cell.dataset.col = c;
+        cell.addEventListener("click", () => placeDisc(c));
+        cell.addEventListener("mouseenter", () => showHover(c));
+        cell.addEventListener("mouseleave", () => clearHover());
+        boardEl.appendChild(cell);
+      }
+    }
+  }
+
+  function showHover(col) {
+    if (gameOver) return;
+    hoverIndicators.forEach((ind, i) => {
+      ind.classList.remove("p1-hover", "p2-hover");
+      if (i === col) {
+        ind.classList.add(currentPlayer === 1 ? "p1-hover" : "p2-hover");
+      }
+    });
+  }
+
+  function clearHover() {
+    hoverIndicators.forEach(ind => ind.classList.remove("p1-hover", "p2-hover"));
+  }
+
+  function placeDisc(col) {
+    if (gameOver) return;
+
+    for (let row = ROWS - 1; row >= 0; row--) {
+      if (board[row][col] === 0) {
+        board[row][col] = currentPlayer;
+        updateBoardUI();
+
+        const winCells = getWinCells(row, col);
+        if (winCells) {
+          // Highlight winning cells
+          winCells.forEach(([wr, wc]) => {
+            const cell = boardEl.querySelector(`[data-row="${wr}"][data-col="${wc}"]`);
+            cell.classList.add("win-cell");
+          });
+
+          gameOver = true;
+          scores[currentPlayer - 1]++;
+          updateScores();
+          clearHover();
+
+          const emoji = currentPlayer === 1 ? "🔴" : "🟡";
+          statusEl.textContent = `PLAYER ${currentPlayer} WINS! ${emoji}`;
+          statusEl.className = currentPlayer === 1 ? 'p1-turn win' : 'p2-turn win';
+
+          setTimeout(() => showOverlay(
+            `PLAYER ${currentPlayer} WINS!`,
+            `${emoji} Connecting 4 in a row`
+          ), 800);
+
+        } else if (board[0].every(cell => cell !== 0)) {
+          // Draw
+          gameOver = true;
+          clearHover();
+          statusEl.textContent = "IT'S A DRAW!";
+          statusEl.className = 'draw';
+          setTimeout(() => showOverlay("IT'S A DRAW!", "No moves remaining"), 500);
+
+        } else {
+          currentPlayer = 3 - currentPlayer;
+          const emoji = currentPlayer === 1 ? "🔴" : "🟡";
+          statusEl.textContent = `PLAYER ${currentPlayer}'S TURN ${emoji}`;
+          statusEl.className = currentPlayer === 1 ? 'p1-turn' : 'p2-turn';
+        }
+        return;
+      }
+    }
+  }
+
+  function updateBoardUI() {
+    document.querySelectorAll(".cell").forEach(cell => {
+      const r = +cell.dataset.row, c = +cell.dataset.col;
+      cell.classList.remove("red", "yellow");
+      if (board[r][c] === 1) cell.classList.add("red");
+      if (board[r][c] === 2) cell.classList.add("yellow");
+    });
+  }
+
+  function getWinCells(r, c) {
+    const directions = [[1,0],[0,1],[1,1],[1,-1]];
+    for (const [dr, dc] of directions) {
+      const cells = [[r, c]];
+      for (let d of [1, -1]) {
+        let i = 1;
+        while (true) {
+          const nr = r + dr * d * i, nc = c + dc * d * i;
+          if (nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS) break;
+          if (board[nr][nc] !== currentPlayer) break;
+          cells.push([nr, nc]);
+          i++;
+        }
+      }
+      if (cells.length >= 4) return cells;
+    }
+    return null;
+  }
+
+  function updateScores() {
+    document.getElementById("score1").textContent = scores[0];
+    document.getElementById("score2").textContent = scores[1];
+  }
+
+  function showOverlay(title, subtitle) {
+    document.getElementById("overlayTitle").textContent = title;
+    document.getElementById("overlaySubtitle").textContent = subtitle;
+    const box = document.querySelector(".overlay-box");
+    const p1color = "var(--red)", p2color = "var(--yellow)";
+    box.style.borderColor = currentPlayer === 1 ? p1color : p2color;
+    box.style.boxShadow = currentPlayer === 1
+      ? "0 0 60px rgba(255,51,85,0.3)"
+      : "0 0 60px rgba(255,208,0,0.3)";
+    document.getElementById("overlayTitle").style.color =
+      currentPlayer === 1 ? p1color : p2color;
+    overlay.classList.add("show");
+  }
+
+  function closeOverlayAndReset() {
+    overlay.classList.remove("show");
+    currentPlayer = 1;
+    createBoard();
+    statusEl.textContent = "PLAYER 1'S TURN 🔴";
+    statusEl.className = 'p1-turn';
+  }
+
+  function resetGame() {
+    overlay.classList.remove("show");
+    currentPlayer = 1;
+    createBoard();
+    statusEl.textContent = "PLAYER 1'S TURN 🔴";
+    statusEl.className = 'p1-turn';
+  }
+
+  function resetScores() {
+    scores = [0, 0];
+    updateScores();
+  }
+
+  // Init
+  createBoard();
+</script>
 </body>
 </html>
